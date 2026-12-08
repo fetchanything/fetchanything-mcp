@@ -1,5 +1,6 @@
 {
   "name": "fetchanything-mcp",
+  "mcpName": "io.github.fetchanything/fetchanything-mcp",
   "version": "0.1.0",
   "description": "Official Model Context Protocol (MCP) server for FetchAnything — unified capability discovery and pay-per-call execution across 70+ external data platforms for AI agents.",
   "license": "MIT",
