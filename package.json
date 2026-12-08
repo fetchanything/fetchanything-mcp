@@ -15,7 +15,7 @@
   },
   "type": "module",
   "bin": {
-    "fetchanything-mcp": "./bin/fetchanything-mcp.mjs"
+    "fetchanything-mcp": "bin/fetchanything-mcp.mjs"
   },
   "files": [
     "bin/",
