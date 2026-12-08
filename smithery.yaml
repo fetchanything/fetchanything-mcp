@@ -1,0 +1,15 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      opentoolToken:
+        type: string
+        description: "Your FetchAnything API key (fa_...). Optional if ~/.opentool/token.env is already configured via setup.sh or `npx fetchanything-mcp setup`. Claim $1.00 free welcome credit at https://fetchanything.dev/account"
+    required: []
+  commandFunction: |-
+    (config) => ({
+      command: 'npx',
+      args: ['-y', 'fetchanything-mcp'],
+      env: config && config.opentoolToken ? { OPENTOOL_TOKEN: config.opentoolToken } : {}
+    })

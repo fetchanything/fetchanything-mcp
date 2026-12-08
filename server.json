@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
+  "name": "dev.fetchanything/fetchanything-mcp",
+  "description": "Unified capability discovery and pay-per-call execution across 70+ social, SERP, e-commerce, B2B email, and DeFi APIs.",
+  "status": "active",
+  "repository": {
+    "url": "https://github.com/fetchanything/fetchanything-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registry_type": "npm",
+      "identifier": "fetchanything-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environment_variables": [
+        {
+          "name": "OPENTOOL_TOKEN",
+          "description": "FetchAnything API key (fa_...). Optional locally if ~/.opentool/token.env was created via setup.sh or `npx fetchanything-mcp setup`.",
+          "is_required": false,
+          "is_secret": true
+        }
+      ]
+    }
+  ]
+}

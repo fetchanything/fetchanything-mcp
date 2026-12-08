@@ -1,0 +1,44 @@
+{
+  "name": "fetchanything-mcp",
+  "version": "0.1.0",
+  "description": "Official Model Context Protocol (MCP) server for FetchAnything — unified capability discovery and pay-per-call execution across 70+ external data platforms for AI agents.",
+  "license": "MIT",
+  "author": "fetchanything-team <accounts@fetchanything.dev>",
+  "homepage": "https://fetchanything.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fetchanything/fetchanything-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fetchanything/fetchanything-mcp/issues"
+  },
+  "type": "module",
+  "bin": {
+    "fetchanything-mcp": "./bin/fetchanything-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE",
+    "server.json",
+    "smithery.yaml",
+    "glama.json"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "fetchanything",
+    "claude-code",
+    "cursor",
+    "ai-agents",
+    "serp-api",
+    "tiktok-api",
+    "reddit-api",
+    "youtube-api",
+    "lead-enrichment",
+    "pay-per-call"
+  ]
+}
