@@ -1,5 +1,9 @@
 # fetchanything-mcp
 
+[![npm version](https://img.shields.io/npm/v/fetchanything-mcp.svg)](https://www.npmjs.com/package/fetchanything-mcp)
+
+[![fetchanything-mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/fetchanything/fetchanything-mcp/badges/card.svg)](https://glama.ai/mcp/servers/fetchanything/fetchanything-mcp)
+
 Official **Model Context Protocol (MCP)** server for [FetchAnything](https://fetchanything.dev) — giving AI agents (Claude Code, Cursor, Claude Desktop, Windsurf, Cline, Codex) unified capability discovery and metered pay-per-call execution across **70+ external data platforms** with a single API key.
 
 - **Zero context bloat**: Exposes just 2 dynamic tools (`fetchanything_discover` and `fetchanything_execute`) instead of dumping hundreds of static schemas into your LLM context window.
@@ -106,6 +110,14 @@ Executes a discovered `api` alias with validated parameters matching its `input_
    > *"Compare linear.app against two direct competitors in US Google organic search to uncover non-branded keywords where competitors rank top 10 and Linear does not. Quote cost first."*
 3. **B2B domain decision-maker & verified email enrichment (~$0.12 total)**:
    > *"Enrich resend.com and posthog.com with a company summary, best growth/marketing contact, and verified work email status."*
+
+---
+
+## Inspect & Test Online on Glama
+
+You can inspect `fetchanything-mcp` on [Glama MCP Directory](https://glama.ai/mcp/servers/fetchanything/fetchanything-mcp) before installing it locally:
+- Browse the server's dynamic tool schemas (`fetchanything_discover` and `fetchanything_execute`) and quality score.
+- Test the server interactively online using [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 
 ---
 
