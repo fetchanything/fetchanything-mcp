@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.fetchanything/fetchanything-mcp",
-  "description": "Discovery and pay-per-call execution across 70+ social, SERP, e-commerce, B2B, and DeFi APIs.",
+  "description": "1,000+ APIs for agents: Google, TikTok, Reddit, YouTube, Amazon, B2B & DeFi from $0.001/call.",
   "repository": {
     "url": "https://github.com/fetchanything/fetchanything-mcp",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "fetchanything-mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "stdio"
       },
