@@ -6,18 +6,18 @@
     "url": "https://github.com/fetchanything/fetchanything-mcp",
     "source": "github"
   },
-  "version": "0.1.2",
+  "version": "0.1.3",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "fetchanything-mcp",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
-          "name": "OPENTOOL_TOKEN",
+          "name": "FETCHANYTHING_TOKEN",
           "description": "FetchAnything API key (fa_...). Optional — server auto-generates a browser sign-in link if omitted.",
           "isRequired": false,
           "format": "string",

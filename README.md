@@ -63,7 +63,7 @@ claude mcp add fetchanything -- npx -y fetchanything-mcp
 }
 ```
 
-On your very first query, `fetchanything-mcp` automatically pops open a one-time browser authorization link (adds **$1.00 free credit** on first sign-in) and saves your key to `~/.opentool/token.env` in the background. *(For headless/SSH servers, you can also pre-authorize anytime via `curl -fsSL https://fetchanything.dev/setup.sh | sh` or `npx -y fetchanything-mcp setup`, or pass `OPENTOOL_TOKEN` in `env`.)*
+On your very first query, `fetchanything-mcp` automatically pops open a one-time browser authorization link (adds **$1.00 free credit** on first sign-in) and saves your key to `~/.fetchanything/token.env` in the background. *(For headless/SSH servers, you can also pre-authorize anytime via `curl -fsSL https://fetchanything.dev/setup.sh | sh` or `npx -y fetchanything-mcp setup`, or pass `FETCHANYTHING_TOKEN` in `env`.)*
 
 ---
 

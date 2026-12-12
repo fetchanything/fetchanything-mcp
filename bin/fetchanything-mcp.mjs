@@ -15,7 +15,7 @@ import path from "node:path";
 import process from "node:process";
 
 const SERVER_NAME = "fetchanything-mcp";
-const SERVER_VERSION = "0.1.2";
+const SERVER_VERSION = "0.1.3";
 const DEFAULT_API_BASE = "https://api.fetchanything.dev";
 const SUPPORTED_PROTOCOL_VERSIONS = [
   "2025-03-26",
@@ -30,22 +30,22 @@ function getApiBase() {
   return (process.env.FETCHANYTHING_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, "");
 }
 
-function getOpentoolDir() {
-  return path.join(os.homedir(), ".opentool");
+function getFetchAnythingDir() {
+  return path.join(os.homedir(), ".fetchanything");
 }
 
 function getTokenEnvPath() {
-  return path.join(getOpentoolDir(), "token.env");
+  return path.join(getFetchAnythingDir(), "token.env");
 }
 
 function getPendingDevicePath() {
-  return path.join(getOpentoolDir(), "pending-device.json");
+  return path.join(getFetchAnythingDir(), "pending-device.json");
 }
 
 function saveTokenToDisk(key) {
-  const dir = getOpentoolDir();
+  const dir = getFetchAnythingDir();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(getTokenEnvPath(), `OPENTOOL_TOKEN=${key}\n`, {
+  fs.writeFileSync(getTokenEnvPath(), `FETCHANYTHING_TOKEN=${key}\n`, {
     encoding: "utf8",
     mode: 0o600,
   });
@@ -79,7 +79,7 @@ function readPendingSession() {
 function persistPendingSession(session) {
   pendingAuthSession = session;
   try {
-    const dir = getOpentoolDir();
+    const dir = getFetchAnythingDir();
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(getPendingDevicePath(), JSON.stringify(session), {
       encoding: "utf8",
@@ -98,7 +98,7 @@ function readTokenFromDisk() {
     for (const rawLine of content.split(/\r?\n/)) {
       const line = rawLine.trim();
       if (!line || line.startsWith("#")) continue;
-      const match = line.match(/^(?:export\s+)?(?:OPENTOOL_TOKEN|FETCHANYTHING_API_KEY)\s*=\s*(.+)$/);
+      const match = line.match(/^(?:export\s+)?(?:FETCHANYTHING_TOKEN|FETCHANYTHING_API_KEY)\s*=\s*(.+)$/);
       if (match) {
         let val = match[1].trim();
         if (
@@ -118,7 +118,7 @@ function readTokenFromDisk() {
 
 function resolveApiKey() {
   const envToken = (
-    process.env.OPENTOOL_TOKEN ||
+    process.env.FETCHANYTHING_TOKEN ||
     process.env.FETCHANYTHING_API_KEY ||
     ""
   ).trim();
@@ -276,7 +276,7 @@ async function ensureOrStartInChatAuthorization() {
             text:
               "FetchAnything is not connected on this machine yet. An instant one-click authorization link is ready (first Google sign-in automatically adds $1.00 USD in free credit, no credit card needed):\n\n" +
               `  ${session.verifyUrl}\n\n` +
-              "Action for agent: Show the authorization link above to the user and ask them to click **Authorize** in their browser. Once they confirm, immediately retry your tool call—the API key will be saved automatically to ~/.opentool/token.env.",
+              "Action for agent: Show the authorization link above to the user and ask them to click **Authorize** in their browser. Once they confirm, immediately retry your tool call—the API key will be saved automatically to ~/.fetchanything/token.env.",
           },
         ],
       },
