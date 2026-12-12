@@ -6,19 +6,19 @@
     "url": "https://github.com/fetchanything/fetchanything-mcp",
     "source": "github"
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "fetchanything-mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "OPENTOOL_TOKEN",
-          "description": "FetchAnything API key (fa_...). Optional if ~/.opentool/token.env was set up via setup.sh.",
+          "description": "FetchAnything API key (fa_...). Optional — server auto-generates a browser sign-in link if omitted.",
           "isRequired": false,
           "format": "string",
           "isSecret": true
