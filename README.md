@@ -30,27 +30,26 @@ Below are representative workflows across each domain (all **1,000+ capabilities
 
 ---
 
-## Get Started in 30 Seconds
+## Quick Start (No Terminal Key Setup Required)
 
-### Step 1: Claim your $1.00 free credit & authorize your machine
+### Option A: Zero-Install — Just Paste Skill + Your Task (5 Seconds)
 
-Run **either** command in your terminal to sign in via browser and save your key automatically to `~/.opentool/token.env`:
+If you use **Claude Code, Codex, or Cursor**, you don't even need to install a package first. Paste the Skill URL + any task directly into chat:
 
-```bash
-# Cross-platform via npx (macOS, Linux, Windows)
-npx -y fetchanything-mcp setup
-
-# Or shell one-liner (macOS, Linux, WSL)
-curl -fsSL https://fetchanything.dev/setup.sh | sh
+```text
+Use https://api.fetchanything.dev/skills/query-api/en/SKILL.md to check what users on TikTok, Reddit, and YouTube praised and complained about Owala water bottles over the past 30 days.
 ```
 
-### Step 2: Add to Claude Code, Cursor, Claude Desktop, or Windsurf
+If you haven't signed in yet, your agent automatically generates a one-click browser **Authorize** link (**$1.00 free credit** on first Google sign-in, no card required), quotes the exact USD cost, and runs your task.
 
-#### Claude Code (1 command)
+### Option B: Install Once as a Permanent MCP Server
+
+Add `fetchanything-mcp` once so every future chat has on-demand access without pasting the Skill URL—**no pre-setup command or hardcoded API key required**:
+
+#### Claude Code
 ```bash
 claude mcp add fetchanything -- npx -y fetchanything-mcp
 ```
-*(Or zero-install Skill: paste `https://api.fetchanything.dev/skills/query-api/en/SKILL.md` directly into Claude Code or Codex.)*
 
 #### Cursor (`~/.cursor/mcp.json`) / Claude Desktop (`claude_desktop_config.json`) / Windsurf
 ```json
@@ -63,7 +62,8 @@ claude mcp add fetchanything -- npx -y fetchanything-mcp
   }
 }
 ```
-*(No need to hardcode secrets in `mcp.json` if you ran Step 1 — `fetchanything-mcp` automatically loads `~/.opentool/token.env`, or you can pass `OPENTOOL_TOKEN` in `env`.)*
+
+On your very first query, `fetchanything-mcp` automatically pops open a one-time browser authorization link (adds **$1.00 free credit** on first sign-in) and saves your key to `~/.opentool/token.env` in the background. *(For headless/SSH servers, you can also pre-authorize anytime via `curl -fsSL https://fetchanything.dev/setup.sh | sh` or `npx -y fetchanything-mcp setup`, or pass `OPENTOOL_TOKEN` in `env`.)*
 
 ---
 
