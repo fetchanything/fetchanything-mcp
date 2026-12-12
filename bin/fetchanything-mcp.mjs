@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FetchAnything MCP Server & One-Line Device Setup CLI
+ * FetchAnything MCP Server & Automatic Browser Device Authorization
  * Zero external runtime dependencies (requires Node.js >= 18).
  *
  * Repository: https://github.com/fetchanything/fetchanything-mcp
@@ -15,7 +15,7 @@ import path from "node:path";
 import process from "node:process";
 
 const SERVER_NAME = "fetchanything-mcp";
-const SERVER_VERSION = "0.1.1";
+const SERVER_VERSION = "0.1.2";
 const DEFAULT_API_BASE = "https://api.fetchanything.dev";
 const SUPPORTED_PROTOCOL_VERSIONS = [
   "2025-03-26",
@@ -23,12 +23,71 @@ const SUPPORTED_PROTOCOL_VERSIONS = [
   "2024-10-07",
 ];
 
+let pendingAuthSession = null;
+let backgroundPollerActive = false;
+
 function getApiBase() {
   return (process.env.FETCHANYTHING_API_BASE || DEFAULT_API_BASE).replace(/\/+$/, "");
 }
 
+function getOpentoolDir() {
+  return path.join(os.homedir(), ".opentool");
+}
+
 function getTokenEnvPath() {
-  return path.join(os.homedir(), ".opentool", "token.env");
+  return path.join(getOpentoolDir(), "token.env");
+}
+
+function getPendingDevicePath() {
+  return path.join(getOpentoolDir(), "pending-device.json");
+}
+
+function saveTokenToDisk(key) {
+  const dir = getOpentoolDir();
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(getTokenEnvPath(), `OPENTOOL_TOKEN=${key}\n`, {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  try {
+    if (fs.existsSync(getPendingDevicePath())) {
+      fs.unlinkSync(getPendingDevicePath());
+    }
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+function readPendingSession() {
+  if (pendingAuthSession && pendingAuthSession.expiresAt > Date.now() + 5_000) {
+    return pendingAuthSession;
+  }
+  const fp = getPendingDevicePath();
+  if (!fs.existsSync(fp)) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(fp, "utf8"));
+    if (data?.deviceCode && data?.verifyUrl && Number(data.expiresAt) > Date.now() + 5_000) {
+      pendingAuthSession = data;
+      return data;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function persistPendingSession(session) {
+  pendingAuthSession = session;
+  try {
+    const dir = getOpentoolDir();
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(getPendingDevicePath(), JSON.stringify(session), {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+  } catch {
+    // Non-fatal if home dir is read-only
+  }
 }
 
 function readTokenFromDisk() {
@@ -98,6 +157,7 @@ async function postJson(endpointPath, payload, extraHeaders = {}, timeoutMs = 10
 }
 
 function openBrowser(url) {
+  if (process.env.FETCHANYTHING_NO_BROWSER === "1") return false;
   try {
     const platform = process.platform;
     if (platform === "darwin") {
@@ -123,6 +183,123 @@ function openBrowser(url) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function tryRedeemPendingDevice() {
+  const session = readPendingSession();
+  if (!session) return "";
+  try {
+    const pollRes = await postJson(
+      "/v1/setup/token",
+      { device_code: session.deviceCode },
+      {},
+      10_000
+    );
+    if (pollRes.ok && pollRes.data?.status === "complete" && pollRes.data?.key) {
+      const key = pollRes.data.key;
+      saveTokenToDisk(key);
+      pendingAuthSession = null;
+      return key;
+    }
+    if (!pollRes.ok && (pollRes.status === 403 || pollRes.status === 410)) {
+      pendingAuthSession = null;
+    }
+  } catch {
+    // Ignore transient network errors during poll
+  }
+  return "";
+}
+
+function startBackgroundDevicePoller() {
+  if (backgroundPollerActive) return;
+  backgroundPollerActive = true;
+  (async () => {
+    try {
+      while (true) {
+        if (resolveApiKey()) break;
+        const session = readPendingSession();
+        if (!session) break;
+        await sleep(Math.max(3500, (Number(session.interval) || 3) * 1000));
+        if (resolveApiKey()) break;
+        const redeemed = await tryRedeemPendingDevice();
+        if (redeemed) break;
+      }
+    } finally {
+      backgroundPollerActive = false;
+    }
+  })();
+}
+
+async function ensureOrStartInChatAuthorization() {
+  const existing = resolveApiKey();
+  if (existing) return { key: existing };
+
+  // Check if user already clicked Authorize on a pending link
+  const redeemed = await tryRedeemPendingDevice();
+  if (redeemed) return { key: redeemed };
+
+  // Reuse an unexpired link if already issued recently
+  let session = readPendingSession();
+  if (!session) {
+    const host = os.hostname() || "mcp-client";
+    try {
+      const startRes = await postJson(
+        "/v1/setup/device",
+        { host, name: "MCP" },
+        {},
+        12_000
+      );
+      if (startRes.ok && startRes.data?.device_code && startRes.data?.verification_uri_complete) {
+        session = {
+          deviceCode: startRes.data.device_code,
+          verifyUrl: startRes.data.verification_uri_complete,
+          interval: Number(startRes.data.interval) || 3,
+          expiresAt: Date.now() + (Number(startRes.data.expires_in) || 600) * 1000,
+        };
+        persistPendingSession(session);
+        openBrowser(session.verifyUrl);
+      }
+    } catch {
+      // Fallback to manual instructions below if offline
+    }
+  }
+
+  if (session) {
+    startBackgroundDevicePoller();
+    return {
+      key: "",
+      authResult: {
+        isError: false,
+        content: [
+          {
+            type: "text",
+            text:
+              "FetchAnything is not connected on this machine yet. An instant one-click authorization link is ready (first Google sign-in automatically adds $1.00 USD in free credit, no credit card needed):\n\n" +
+              `  ${session.verifyUrl}\n\n` +
+              "Action for agent: Show the authorization link above to the user and ask them to click **Authorize** in their browser. Once they confirm, immediately retry your tool call—the API key will be saved automatically to ~/.opentool/token.env.",
+          },
+        ],
+      },
+    };
+  }
+
+  return {
+    key: "",
+    authResult: {
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text:
+            "FetchAnything API key is not configured.\n\n" +
+            "Set up in one command (includes $1.00 free welcome credit on first Google sign-in):\n" +
+            "  curl -fsSL https://fetchanything.dev/setup.sh | sh\n" +
+            "or:\n" +
+            "  npx -y fetchanything-mcp setup",
+        },
+      ],
+    },
+  };
 }
 
 async function runDeviceSetup(args) {
@@ -178,18 +355,11 @@ async function runDeviceSetup(args) {
     );
 
     if (pollRes.ok && pollRes.data?.status === "complete" && pollRes.data?.key) {
-      const tokenDir = path.dirname(getTokenEnvPath());
-      fs.mkdirSync(tokenDir, { recursive: true, mode: 0o700 });
-      const tokenFile = getTokenEnvPath();
-      fs.writeFileSync(tokenFile, `OPENTOOL_TOKEN=${pollRes.data.key}\n`, {
-        encoding: "utf8",
-        mode: 0o600,
-      });
-
+      saveTokenToDisk(pollRes.data.key);
       const avail = Number(pollRes.data.available_usd ?? 0).toFixed(2);
       process.stderr.write(
         `\nAuthorized as ${pollRes.data.email || "FetchAnything user"} (Available balance: $${avail} USD).\n` +
-          `Saved API key to ${tokenFile}\n\n` +
+          `Saved API key to ${getTokenEnvPath()}\n\n` +
           `Quick add to Claude Code:\n` +
           `  claude mcp add fetchanything -- npx -y fetchanything-mcp\n\n` +
           `Or add to Cursor / Claude Desktop mcp.json:\n` +
@@ -226,8 +396,9 @@ const TOOLS = [
   {
     name: "fetchanything_discover",
     description:
-      "Discover structured external data APIs across 70+ platforms (TikTok, Reddit, YouTube, X/Twitter, Instagram, LinkedIn, Google SERP, DataForSEO, Amazon, Hunter email verification, DeFiLlama, dRPC, and more). " +
-      "Discovery is FREE. Returns candidate `api` identifiers, `input_schema`, `unit_price`, `currency` (USD), and billing rules. " +
+      "Discover structured external data APIs across 70+ platforms (Google SERP/SEO, TikTok, Reddit, YouTube, X/Twitter, Instagram, LinkedIn, Amazon, Hunter B2B email verification, Alpha Vantage stocks/FX, DeFiLlama, dRPC, and more). " +
+      "Discovery is FREE. If the machine is not authorized yet, calling this tool automatically generates a one-click browser authorization link ($1.00 free credit on first sign-in). " +
+      "Returns candidate `api` identifiers, `input_schema`, `unit_price`, `currency` (USD), and billing rules. " +
       "IMPORTANT: Before calling `fetchanything_execute`, estimate total call count (including pagination/batches) and USD cost from the returned `unit_price` / billing rules, inform the user, and obtain their confirmation unless pre-authorized.",
     inputSchema: {
       type: "object",
@@ -260,7 +431,7 @@ const TOOLS = [
         api: {
           type: "string",
           description:
-            "Exact `api` alias returned by `fetchanything_discover` (for example `tiktok.search_videos.tikhub` or `youtube.search_videos.socialdatax`).",
+            "Exact `api` alias returned by `fetchanything_discover` (for example `tiktok.search_videos.tikhub` or `business.search.ranked_keywords.dataforseo`).",
         },
         input: {
           type: "object",
@@ -284,34 +455,24 @@ const TOOLS = [
   },
 ];
 
-function missingTokenResult() {
-  return {
-    isError: true,
-    content: [
-      {
-        type: "text",
-        text:
-          "FetchAnything API key is not configured.\n\n" +
-          "Set up in 15 seconds (includes $1.00 free welcome credit on first Google sign-in):\n" +
-          "  Option 1 (macOS / Linux / WSL): curl -fsSL https://fetchanything.dev/setup.sh | sh\n" +
-          "  Option 2 (Node / Windows / any OS): npx -y fetchanything-mcp setup\n\n" +
-          "Both save your key automatically to ~/.opentool/token.env (no restart required), or pass OPENTOOL_TOKEN in your MCP server env.",
-      },
-    ],
-  };
-}
-
 async function handleToolCall(params) {
   const toolName = params?.name;
   const args = params?.arguments || {};
 
-  const apiKey = resolveApiKey();
-  if (!apiKey) {
-    return missingTokenResult();
+  if (toolName !== "fetchanything_discover" && toolName !== "fetchanything_execute") {
+    return {
+      isError: true,
+      content: [{ type: "text", text: `Unknown tool: ${toolName}` }],
+    };
+  }
+
+  const auth = await ensureOrStartInChatAuthorization();
+  if (!auth.key) {
+    return auth.authResult;
   }
 
   const authHeaders = {
-    Authorization: `Bearer ${apiKey}`,
+    Authorization: `Bearer ${auth.key}`,
   };
 
   if (toolName === "fetchanything_discover") {
@@ -432,7 +593,7 @@ async function handleToolCall(params) {
 }
 
 function startMcpServer() {
-  let framingMode = "newline"; // Auto-switches to "content-length" if client sends LSP headers
+  let framingMode = "newline";
   let rawBuffer = Buffer.alloc(0);
 
   function sendMessage(msg) {
@@ -449,7 +610,6 @@ function startMcpServer() {
     if (!message || typeof message !== "object") return;
     const { id, method, params } = message;
 
-    // Notifications have no `id`
     if (id === undefined || id === null) {
       return;
     }
@@ -473,7 +633,7 @@ function startMcpServer() {
               version: SERVER_VERSION,
             },
             instructions:
-              "Use fetchanything_discover (free) to find external data APIs, schemas, and USD per-call prices. Quote estimated cost to the user before calling fetchanything_execute.",
+              "Use fetchanything_discover (free) to find external data APIs, schemas, and USD per-call prices. If not yet authorized, calling fetchanything_discover automatically generates a browser sign-in link ($1.00 free credit). Always quote estimated cost before calling fetchanything_execute.",
           },
         });
         return;
@@ -531,7 +691,6 @@ function startMcpServer() {
 
   function drainBuffer() {
     while (rawBuffer.length > 0) {
-      // Trim leading CR/LF whitespace when looking for next frame
       const preview = rawBuffer.subarray(0, Math.min(rawBuffer.length, 64)).toString("utf8");
       if (/^Content-Length:/i.test(preview)) {
         framingMode = "content-length";
@@ -585,8 +744,8 @@ function printHelp() {
     `${SERVER_NAME} v${SERVER_VERSION}\n` +
       `Unified external data discovery & pay-per-call execution MCP server for AI agents.\n\n` +
       `Usage:\n` +
-      `  npx -y fetchanything-mcp          Start stdio MCP server (Cursor, Claude Desktop, Claude Code, Windsurf)\n` +
-      `  npx -y fetchanything-mcp setup    Authorize this machine in browser & save key to ~/.opentool/token.env ($1 free on first sign-in)\n` +
+      `  npx -y fetchanything-mcp          Start stdio MCP server (auto-requests browser sign-in on first call if unconfigured)\n` +
+      `  npx -y fetchanything-mcp setup    Optional CLI pre-authorization ($1 free on first sign-in)\n` +
       `  npx -y fetchanything-mcp --help   Show this help message\n\n` +
       `Docs & Catalog: https://fetchanything.dev\n`
   );
