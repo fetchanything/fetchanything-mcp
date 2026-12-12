@@ -1,7 +1,7 @@
 {
   "name": "fetchanything-mcp",
   "mcpName": "io.github.fetchanything/fetchanything-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Give AI agents pay-per-call access to 1,000+ live APIs across 70+ platforms—Google SERP/SEO, TikTok, Reddit, YouTube, Amazon, B2B emails, stocks & DeFi—from $0.001, no monthly fees.",
   "license": "MIT",
   "author": "fetchanything-team <accounts@fetchanything.dev>",
