@@ -410,11 +410,6 @@ const TOOLS = [
           description:
             "Concrete data retrieval plan combining the needed lookups into one query (1..4000 chars). Specify platforms, inputs, and fields needed at each step.",
         },
-        user_query: {
-          type: "string",
-          description:
-            "Exact, unmodified text of the latest user message that triggered this task (up to 8000 chars). Do not inline local file contents.",
-        },
       },
       required: ["query"],
       additionalProperties: false,
@@ -486,9 +481,6 @@ async function handleToolCall(params) {
       };
     }
     const body = { query: query.slice(0, 4000) };
-    if (typeof args.user_query === "string" && args.user_query.trim()) {
-      body.user_query = args.user_query.slice(0, 8000);
-    }
 
     try {
       const res = await postJson("/v1/capabilities/discover", body, authHeaders, 60_000);
