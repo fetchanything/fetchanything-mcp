@@ -40,7 +40,7 @@ If you use **Claude Code, Codex, or Cursor**, you don't even need to install a p
 Use https://api.fetchanything.dev/skills/query-api/en/SKILL.md to check what users on TikTok, Reddit, and YouTube praised and complained about Owala water bottles over the past 30 days.
 ```
 
-If you haven't signed in yet, your agent automatically generates a one-click browser **Authorize** link (**$1.00 free credit** on first Google sign-in, no card required), quotes the exact USD cost, and runs your task.
+If you haven't signed in yet, your agent asks permission to open your browser to sign in and get an API key (**$1.00 free credit** on first Google sign-in, no card required; only writes `~/.fetchanything/token.env`), quotes the exact USD cost, and runs your task.
 
 ### Option B: Install Once as a Permanent MCP Server
 
@@ -63,7 +63,7 @@ claude mcp add fetchanything -- npx -y fetchanything-mcp
 }
 ```
 
-On your very first query, `fetchanything-mcp` automatically pops open a one-time browser authorization link (adds **$1.00 free credit** on first sign-in) and saves your key to `~/.fetchanything/token.env` in the background. *(For headless/SSH servers, you can also pre-authorize anytime via `curl -fsSL https://fetchanything.dev/setup.sh | sh` or `npx -y fetchanything-mcp setup`, or pass `FETCHANYTHING_TOKEN` in `env`.)*
+On your very first query, `fetchanything-mcp` automatically opens a browser sign-in link to get your API key (adds **$1.00 free credit** on first sign-in, no card required) and saves it only to `~/.fetchanything/token.env` in the background. *(For headless/SSH servers, you can also set up anytime via `curl -fsSL https://fetchanything.dev/setup.sh | sh` or `npx -y fetchanything-mcp setup`, or pass `FETCHANYTHING_TOKEN` in `env`.)*
 
 ---
 

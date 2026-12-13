@@ -274,9 +274,9 @@ async function ensureOrStartInChatAuthorization() {
           {
             type: "text",
             text:
-              "FetchAnything is not connected on this machine yet. An instant one-click authorization link is ready (first Google sign-in automatically adds $1.00 USD in free credit, no credit card needed):\n\n" +
+              "FetchAnything provides external data APIs and needs an API key first. Your browser has been opened to sign in and get an API key ($1.00 USD free credit on first Google sign-in, no credit card needed; only writes ~/.fetchanything/token.env):\n\n" +
               `  ${session.verifyUrl}\n\n` +
-              "Action for agent: Show the authorization link above to the user and ask them to click **Authorize** in their browser. Once they confirm, immediately retry your tool call—the API key will be saved automatically to ~/.fetchanything/token.env.",
+              "Action for agent: Show the link above to the user and ask them to sign in and click **Authorize** in their browser. Once they confirm, immediately retry your tool call—the API key will be saved automatically to ~/.fetchanything/token.env.",
           },
         ],
       },
@@ -312,7 +312,9 @@ async function runDeviceSetup(args) {
   }
 
   const host = os.hostname() || "local-machine";
-  process.stderr.write("Requesting FetchAnything device authorization link...\n");
+  process.stderr.write(
+    "FetchAnything setup: creates an API key in your browser and writes ONLY ~/.fetchanything/token.env (chmod 600).\n"
+  );
 
   const startRes = await postJson(
     "/v1/setup/device",
@@ -337,7 +339,7 @@ async function runDeviceSetup(args) {
   } = startRes.data;
 
   process.stderr.write(
-    `\nOpen this URL in your browser to sign in and authorize this machine ($1.00 free welcome credit on first sign-in):\n\n  ${verifyUrl}\n\n`
+    `\nOpening your browser to sign in and get your API key ($1.00 free on first sign-in):\n\n  ${verifyUrl}\n\n`
   );
   openBrowser(verifyUrl);
   process.stderr.write("Waiting for browser confirmation...\n");
@@ -397,7 +399,7 @@ const TOOLS = [
     name: "fetchanything_discover",
     description:
       "Discover structured external data APIs across 70+ platforms (Google SERP/SEO, TikTok, Reddit, YouTube, X/Twitter, Instagram, LinkedIn, Amazon, Hunter B2B email verification, Alpha Vantage stocks/FX, DeFiLlama, dRPC, and more). " +
-      "Discovery is FREE. If the machine is not authorized yet, calling this tool automatically generates a one-click browser authorization link ($1.00 free credit on first sign-in). " +
+      "Discovery is FREE. If no API key is configured yet, calling this tool automatically opens a browser sign-in link ($1.00 free credit on first sign-in; only writes ~/.fetchanything/token.env). " +
       "Returns candidate `api` identifiers, `input_schema`, `unit_price`, `currency` (USD), and billing rules. " +
       "IMPORTANT: Before calling `fetchanything_execute`, estimate total call count (including pagination/batches) and USD cost from the returned `unit_price` / billing rules, inform the user, and obtain their confirmation unless pre-authorized.",
     inputSchema: {
