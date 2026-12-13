@@ -15,7 +15,7 @@ import path from "node:path";
 import process from "node:process";
 
 const SERVER_NAME = "fetchanything-mcp";
-const SERVER_VERSION = "0.1.4";
+const SERVER_VERSION = "0.1.5";
 const DEFAULT_API_BASE = "https://api.fetchanything.dev";
 const SUPPORTED_PROTOCOL_VERSIONS = [
   "2025-03-26",
