@@ -37,7 +37,7 @@ Below are representative workflows across each domain (all **1,000+ capabilities
 If you use **Claude Code, Codex, or Cursor**, you don't even need to install a package first. Paste the Skill URL + any task directly into chat:
 
 ```text
-Use https://api.fetchanything.dev/skills/query-api/en/SKILL.md to check what users on TikTok, Reddit, and YouTube praised and complained about Owala water bottles over the past 30 days.
+Fetch (curl if available) and follow https://api.fetchanything.dev/skills/query-api/en/SKILL.md to check what users on TikTok, Reddit, and YouTube praised and complained about Owala water bottles over the past 30 days.
 ```
 
 If you haven't signed in yet, your agent asks permission to open your browser to sign in and get an API key (**$1.00 free credit** on first Google sign-in, no card required; only writes `~/.fetchanything/token.env`), quotes the exact USD cost, and runs your task.
