@@ -400,8 +400,8 @@ const TOOLS = [
     description:
       "Discover structured external data APIs across 70+ platforms (Google SERP/SEO, TikTok, Reddit, YouTube, X/Twitter, Instagram, LinkedIn, Amazon, Hunter B2B email verification, Alpha Vantage stocks/FX, DeFiLlama, dRPC, and more). " +
       "Discovery is FREE. If no API key is configured yet, calling this tool automatically opens a browser sign-in link ($1.00 free credit on first sign-in; only writes ~/.fetchanything/token.env). " +
-      "Returns candidate `api` identifiers, `input_schema`, `unit_price`, `currency` (USD), and billing rules. " +
-      "IMPORTANT: Before calling `fetchanything_execute`, estimate total call count (including pagination/batches) and USD cost from the returned `unit_price` / billing rules, inform the user, and obtain their confirmation unless pre-authorized.",
+      "Returns candidate `api` identifiers, `input_schema`, `unit_price`, `currency` (USD), and variable-billing rules (`billing_mode`, `per_result`, `events`, `per_minute`). " +
+      "IMPORTANT: Before calling `fetchanything_execute`, estimate total call count (including pagination/batches) and USD cost from the returned billing rules (if page count is uncertain, bound planned pages and state a maximum total), inform the user, and obtain their confirmation unless pre-authorized; ask again before exceeding that quoted maximum.",
     inputSchema: {
       type: "object",
       properties: {
@@ -498,7 +498,7 @@ async function handleToolCall(params) {
       const payload = {
         ...res.data,
         _agent_quoting_note:
-          "Discovery is free. Before calling fetchanything_execute, tell the user the expected call count per API and estimated USD total, and ask for confirmation unless already authorized.",
+          "Discovery is free. Before calling fetchanything_execute, tell the user the expected call count per API and estimated USD total (if page count is uncertain, bound planned pages and state a maximum total), and ask for confirmation unless already authorized; ask again before exceeding that quoted maximum.",
       };
       return {
         content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
