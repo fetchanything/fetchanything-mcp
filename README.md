@@ -1,6 +1,10 @@
 # fetchanything-mcp — One API Key for Your Agent to Access 1,000+ Live Data APIs (Pay-Per-Call, No Monthly Subscriptions)
 
 [![npm version](https://img.shields.io/npm/v/fetchanything-mcp.svg)](https://www.npmjs.com/package/fetchanything-mcp)
+[![0 dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](./package.json)
+[![Sigstore Provenance](https://img.shields.io/badge/provenance-Sigstore%20OIDC-2ea44f.svg)](https://www.npmjs.com/package/fetchanything-mcp)
+[![Open-Source setup.sh](https://img.shields.io/badge/setup.sh-Open%20Source-2ea44f.svg)](https://github.com/fetchanything/skills/blob/main/setup.sh)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 [![fetchanything-mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/fetchanything/fetchanything-mcp/badges/card.svg)](https://glama.ai/mcp/servers/fetchanything/fetchanything-mcp)
 
@@ -63,7 +67,7 @@ claude mcp add fetchanything -- npx -y fetchanything-mcp
 }
 ```
 
-On your very first query, `fetchanything-mcp` automatically opens a browser sign-in link to get your API key (adds **$1.00 free credit** on first sign-in, no card required) and saves it only to `~/.fetchanything/token.env` in the background. *(For headless/SSH servers, you can also set up anytime via `curl -fsSL https://fetchanything.dev/setup.sh | sh` or `npx -y fetchanything-mcp setup`, or pass `FETCHANYTHING_TOKEN` in `env`.)*
+On your very first query, `fetchanything-mcp` automatically opens a browser sign-in link to get your API key (adds **$1.00 free credit** on first sign-in, no card required) and saves it only to `~/.fetchanything/token.env` (`chmod 600`) in the background. *(For headless/SSH servers, you can also set up anytime via `curl -fsSL https://fetchanything.dev/setup.sh | sh` — [audit open-source `setup.sh` on GitHub](https://github.com/fetchanything/skills/blob/main/setup.sh) — or `npx -y fetchanything-mcp setup`, or create a key manually at [fetchanything.dev/account?tab=keys](https://fetchanything.dev/account?tab=keys) without running any script.)*
 
 ---
 
@@ -85,11 +89,12 @@ Instead of loading hundreds of static schemas into your LLM prompt prefix, `fetc
 
 ---
 
-## Inspect & Test Online on Glama
+## Inspect, Audit & Test Online (Security & Supply-Chain Transparency)
 
-You can inspect `fetchanything-mcp` on [Glama MCP Directory](https://glama.ai/mcp/servers/fetchanything/fetchanything-mcp) before installing it locally:
-- Browse the server's dynamic tool schemas (`fetchanything_discover` and `fetchanything_execute`) and quality score.
-- Test the server interactively online using [Glama MCP Inspector](https://glama.ai/mcp/inspector).
+- **Zero Runtime Dependencies**: [`package.json`](./package.json) declares **0 npm runtime dependencies**—the entire server is a single auditable ES module ([`bin/fetchanything-mcp.mjs`](./bin/fetchanything-mcp.mjs)) running on built-in Node.js `>= 18` APIs.
+- **Sigstore Build Provenance**: Published from GitHub Actions ([`.github/workflows/publish-npm.yml`](./.github/workflows/publish-npm.yml)) with `npm publish --provenance` OIDC attestation linking the npm tarball directly to this repository commit.
+- **Scoped Local Token Only**: Credentials live exclusively in `~/.fetchanything/token.env` (`chmod 600`, revocable anytime at [fetchanything.dev/account?tab=keys](https://fetchanything.dev/account?tab=keys)); open-source terminal setup script is auditable at [`fetchanything/skills/setup.sh`](https://github.com/fetchanything/skills/blob/main/setup.sh).
+- **Glama Directory & Online Inspector**: Browse dynamic tool schemas (`fetchanything_discover` and `fetchanything_execute`), quality/security ratings, and test interactively on [Glama MCP Directory](https://glama.ai/mcp/servers/fetchanything/fetchanything-mcp) & [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 
 ---
 
