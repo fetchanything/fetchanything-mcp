@@ -16,7 +16,7 @@ import process from "node:process";
 import readline from "node:readline/promises";
 
 const SERVER_NAME = "fetchanything-mcp";
-const SERVER_VERSION = "0.1.6";
+const SERVER_VERSION = "0.1.7";
 const DEFAULT_API_BASE = "https://api.fetchanything.dev";
 const DEFAULT_SITE_BASE = "https://fetchanything.dev";
 const SUPPORTED_PROTOCOL_VERSIONS = [
