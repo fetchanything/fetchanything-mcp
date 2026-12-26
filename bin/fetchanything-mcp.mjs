@@ -13,10 +13,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import readline from "node:readline/promises";
 
 const SERVER_NAME = "fetchanything-mcp";
-const SERVER_VERSION = "0.1.5";
+const SERVER_VERSION = "0.1.6";
 const DEFAULT_API_BASE = "https://api.fetchanything.dev";
+const DEFAULT_SITE_BASE = "https://fetchanything.dev";
 const SUPPORTED_PROTOCOL_VERSIONS = [
   "2025-03-26",
   "2024-11-05",
@@ -42,13 +44,55 @@ function getPendingDevicePath() {
   return path.join(getFetchAnythingDir(), "pending-device.json");
 }
 
+function getSiteBase() {
+  return (process.env.FETCHANYTHING_SITE || DEFAULT_SITE_BASE).replace(/\/+$/, "");
+}
+
 function saveTokenToDisk(key) {
   const dir = getFetchAnythingDir();
+  const file = getTokenEnvPath();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(getTokenEnvPath(), `FETCHANYTHING_TOKEN=${key}\n`, {
-    encoding: "utf8",
-    mode: 0o600,
-  });
+  try {
+    fs.chmodSync(dir, 0o700);
+  } catch {
+    // Best-effort permission hardening
+  }
+
+  let backupPath = "";
+  let preservedLines = [];
+  if (fs.existsSync(file)) {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp =
+      `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
+      `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    backupPath = `${file}.bak.${stamp}`;
+    try {
+      fs.copyFileSync(file, backupPath);
+      fs.chmodSync(backupPath, 0o600);
+    } catch {
+      backupPath = "";
+    }
+    try {
+      preservedLines = fs
+        .readFileSync(file, "utf8")
+        .split(/\r?\n/)
+        .filter((line) => line.length > 0 && !/^\s*(?:export\s+)?FETCHANYTHING_TOKEN=/.test(line));
+    } catch {
+      preservedLines = [];
+    }
+  }
+
+  const tmpPath = path.join(dir, `.token.env.${process.pid}`);
+  const content = [...preservedLines, `FETCHANYTHING_TOKEN=${key}`].join("\n") + "\n";
+  fs.writeFileSync(tmpPath, content, { encoding: "utf8", mode: 0o600 });
+  try {
+    fs.chmodSync(tmpPath, 0o600);
+  } catch {
+    // Best-effort
+  }
+  fs.renameSync(tmpPath, file);
+
   try {
     if (fs.existsSync(getPendingDevicePath())) {
       fs.unlinkSync(getPendingDevicePath());
@@ -56,6 +100,7 @@ function saveTokenToDisk(key) {
   } catch {
     // Ignore cleanup errors
   }
+  return backupPath;
 }
 
 function readPendingSession() {
@@ -303,22 +348,65 @@ async function ensureOrStartInChatAuthorization() {
 }
 
 async function runDeviceSetup(args) {
-  let label = "MCP";
+  let label = "";
+  let force = false;
+  let noBrowser = false;
   for (let i = 0; i < args.length; i++) {
-    if ((args[i] === "--name" || args[i] === "-n") && args[i + 1]) {
+    const arg = args[i];
+    if (arg === "--force" || arg === "-f") {
+      force = true;
+    } else if (arg === "--no-browser") {
+      noBrowser = true;
+    } else if ((arg === "--name" || arg === "-n") && args[i + 1]) {
       label = args[i + 1];
       i++;
+    } else if (arg.startsWith("--name=")) {
+      label = arg.slice("--name=".length);
+    } else if (arg === "-h" || arg === "--help") {
+      printHelp();
+      return;
+    } else {
+      process.stderr.write(`Unknown option: ${arg}\n`);
+      process.exit(2);
     }
   }
 
-  const host = os.hostname() || "local-machine";
+  const tokenFile = getTokenEnvPath();
+  const consoleBase = getSiteBase();
+
   process.stderr.write(
-    "FetchAnything setup: creates an API key in your browser and writes ONLY ~/.fetchanything/token.env (chmod 600).\n"
+    "\nFetchAnything setup\n" +
+      "  Creates an API key in your browser and writes ONLY ~/.fetchanything/token.env (chmod 600).\n\n"
   );
+
+  if (readTokenFromDisk() && !force) {
+    if (process.stdin.isTTY && process.stderr.isTTY) {
+      const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+      try {
+        const answer = (await rl.question(`  ${tokenFile} already has FETCHANYTHING_TOKEN. Replace it? [y/N] `)).trim();
+        if (!/^(y|yes)$/i.test(answer)) {
+          process.stderr.write("  Kept existing token.\n");
+          return;
+        }
+      } finally {
+        rl.close();
+      }
+    } else {
+      process.stderr.write(
+        `  ${tokenFile} already has FETCHANYTHING_TOKEN.\n` +
+          `  Re-run with --force to replace it:\n` +
+          `    npx -y fetchanything-mcp@latest setup --force\n`
+      );
+      process.exit(1);
+    }
+  }
+
+  const host = (os.hostname() || "local-machine").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40) || "unknown";
+  const cleanLabel = label.replace(/[^A-Za-z0-9 ._@()-]/g, "").slice(0, 30);
 
   const startRes = await postJson(
     "/v1/setup/device",
-    { host, name: label },
+    { host, name: cleanLabel, client: `${SERVER_NAME}/${SERVER_VERSION}` },
     {},
     15_000
   );
@@ -327,7 +415,7 @@ async function runDeviceSetup(args) {
       startRes.data?.error?.message ||
       JSON.stringify(startRes.data) ||
       `HTTP ${startRes.status}`;
-    process.stderr.write(`Failed to start setup: ${msg}\n`);
+    process.stderr.write(`  x Failed to start setup: ${msg}\n`);
     process.exit(1);
   }
 
@@ -339,10 +427,15 @@ async function runDeviceSetup(args) {
   } = startRes.data;
 
   process.stderr.write(
-    `\nOpening your browser to sign in and get your API key ($1.00 free on first sign-in):\n\n  ${verifyUrl}\n\n`
+    `  Opening your browser to sign in and get your API key ($1.00 free on first sign-in):\n\n` +
+      `    ${verifyUrl}\n\n`
   );
-  openBrowser(verifyUrl);
-  process.stderr.write("Waiting for browser confirmation...\n");
+  const opened = !noBrowser && !process.env.SSH_CONNECTION && openBrowser(verifyUrl);
+  if (opened) {
+    process.stderr.write("  Browser opened. Waiting for confirmation... (Ctrl+C to cancel)\n");
+  } else {
+    process.stderr.write("  Open the link above on any device (laptop or phone). Waiting... (Ctrl+C to cancel)\n");
+  }
 
   const deadline = Date.now() + expiresIn * 1000;
   let pollIntervalMs = Math.max(3, Number(interval) || 3) * 1000;
@@ -357,22 +450,18 @@ async function runDeviceSetup(args) {
     );
 
     if (pollRes.ok && pollRes.data?.status === "complete" && pollRes.data?.key) {
-      saveTokenToDisk(pollRes.data.key);
+      const backupPath = saveTokenToDisk(pollRes.data.key);
       const avail = Number(pollRes.data.available_usd ?? 0).toFixed(2);
+      const keyName = pollRes.data.key_name || cleanLabel || host;
       process.stderr.write(
-        `\nAuthorized as ${pollRes.data.email || "FetchAnything user"} (Available balance: $${avail} USD).\n` +
-          `Saved API key to ${getTokenEnvPath()}\n\n` +
-          `Quick add to Claude Code:\n` +
-          `  claude mcp add fetchanything -- npx -y fetchanything-mcp\n\n` +
-          `Or add to Cursor / Claude Desktop mcp.json:\n` +
-          `  {\n` +
-          `    "mcpServers": {\n` +
-          `      "fetchanything": {\n` +
-          `        "command": "npx",\n` +
-          `        "args": ["-y", "fetchanything-mcp"]\n` +
-          `      }\n` +
-          `    }\n` +
-          `  }\n`
+        `\n  ✓ Authorized as ${pollRes.data.email || "FetchAnything user"} · balance $${avail}\n` +
+          `  ✓ Wrote ${tokenFile} (permissions 600)\n` +
+          (backupPath
+            ? `    Previous file backed up to ${backupPath} (old key remains active until revoked)\n`
+            : "") +
+          `    Key "${keyName}" — manage or revoke at ${consoleBase}/account?tab=keys\n\n` +
+          `  Next: give your agent the Skill URL:\n` +
+          `    https://api.fetchanything.dev/skills/query-api/en/SKILL.md\n\n`
       );
       return;
     }
@@ -382,15 +471,25 @@ async function runDeviceSetup(args) {
       continue;
     }
 
+    const code = pollRes.data?.error?.code || pollRes.data?.code;
+    if (code === "key_limit") {
+      process.stderr.write(
+        `\n  x Your account already has 10 active API keys.\n` +
+          `    Revoke an unused key at ${consoleBase}/account?tab=keys — waiting to retry...\n`
+      );
+      pollIntervalMs = 5000;
+      continue;
+    }
+
     const errMsg =
       pollRes.data?.error?.message ||
       JSON.stringify(pollRes.data) ||
       `HTTP ${pollRes.status}`;
-    process.stderr.write(`\nSetup stopped: ${errMsg}\n`);
+    process.stderr.write(`\n  x Setup stopped: ${errMsg}\n`);
     process.exit(1);
   }
 
-  process.stderr.write("\nAuthorization link timed out. Run `npx fetchanything-mcp setup` again.\n");
+  process.stderr.write("\n  x Timed out waiting for authorization. Run `npx -y fetchanything-mcp@latest setup` again.\n");
   process.exit(1);
 }
 
@@ -738,9 +837,13 @@ function printHelp() {
     `${SERVER_NAME} v${SERVER_VERSION}\n` +
       `Unified external data discovery & pay-per-call execution MCP server for AI agents.\n\n` +
       `Usage:\n` +
-      `  npx -y fetchanything-mcp          Start stdio MCP server (auto-requests browser sign-in on first call if unconfigured)\n` +
-      `  npx -y fetchanything-mcp setup    Optional CLI pre-authorization ($1 free on first sign-in)\n` +
-      `  npx -y fetchanything-mcp --help   Show this help message\n\n` +
+      `  npx -y fetchanything-mcp                        Start stdio MCP server (auto-requests browser sign-in on first call if unconfigured)\n` +
+      `  npx -y fetchanything-mcp@latest setup [options] Sign in via browser and write ~/.fetchanything/token.env ($1 free on first sign-in)\n` +
+      `  npx -y fetchanything-mcp --help                 Show this help message\n\n` +
+      `Setup options:\n` +
+      `  --force, -f      Replace an existing FETCHANYTHING_TOKEN without asking (backup is kept)\n` +
+      `  --no-browser     Do not try to open a browser; just print the link\n` +
+      `  --name LABEL     Label for the new API key (default: this machine's hostname)\n\n` +
       `Docs & Catalog: https://fetchanything.dev\n`
   );
 }
