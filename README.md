@@ -9,7 +9,7 @@
 
 Stop juggling half a dozen API keys and **$49–$129/month** subscriptions every time your AI agent needs real external data.
 
-**[FetchAnything](https://fetchanything.dev)** gives Claude Code, Cursor, Claude Desktop, Windsurf, and Codex pay-per-call access to **1,000+ live APIs across 70+ platforms**—spanning **social media, Google SERP/SEO, e-commerce, B2B company & email intelligence, equities/FX, and blockchain/DeFi**—starting at **`$0.001/call`**.
+**[FetchAnything](https://fetchanything.dev)** gives Claude Code, Cursor, Claude Desktop, Windsurf, Codex, and any MCP or CLI agent pay-per-call access to **1,000+ live APIs across 70+ platforms**—spanning **social media, Google SERP/SEO, e-commerce, B2B company & email intelligence, equities/FX, and blockchain/DeFi**—starting at **`$0.001/call`**.
 
 - **$1.00 free welcome credit** on your first Google sign-in (no credit card required — enough for hundreds of calls or ~10–15 multi-step research workflows).
 - **No monthly fees or idle minimums**: Pay strictly per successful call; prepaid top-ups start at `$1.00` and balance never expires.
@@ -37,7 +37,7 @@ Below are representative workflows across each domain (all **1,000+ capabilities
 
 ### Option A: Zero-Install — Just Paste Skill + Your Task (5 Seconds)
 
-If you use **Claude Code, Codex, or Cursor**, you don't even need to install a package first. Paste the Skill URL + any task directly into chat:
+If you use **Claude Code, Codex, Cursor, or any local/CLI agent**, you don't even need to install a package first. Paste the Skill URL + any task directly into chat:
 
 ```text
 Fetch (curl if available) and follow https://raw.githubusercontent.com/fetchanything/skills/main/skills/query-api/SKILL.md to check what users on TikTok, Reddit, and YouTube praised and complained about Owala water bottles over the past 30 days.
