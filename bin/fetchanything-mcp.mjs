@@ -337,10 +337,9 @@ async function ensureOrStartInChatAuthorization() {
           type: "text",
           text:
             "FetchAnything API key is not configured.\n\n" +
-            "Set up in one command (includes $1.00 free welcome credit on first Google sign-in):\n" +
-            "  curl -fsSL https://fetchanything.dev/setup.sh | sh\n" +
-            "or:\n" +
-            "  npx -y fetchanything-mcp setup",
+            "Set up in one command (0 dependencies, Sigstore provenance verified; includes $1.00 free welcome credit on first Google sign-in):\n" +
+            "  npx -y fetchanything-mcp@latest setup\n\n" +
+            "Or create an API key manually at https://fetchanything.dev/account?tab=keys",
         },
       ],
     },
@@ -393,11 +392,11 @@ async function runDeviceSetup(args) {
       }
     } else {
       process.stderr.write(
-        `  ${tokenFile} already has FETCHANYTHING_TOKEN.\n` +
-          `  Re-run with --force to replace it:\n` +
+        `  ✓ ${tokenFile} already has FETCHANYTHING_TOKEN configured (ready to use).\n` +
+          `    To replace it with a new key, re-run with --force:\n` +
           `    npx -y fetchanything-mcp@latest setup --force\n`
       );
-      process.exit(1);
+      return;
     }
   }
 
@@ -459,9 +458,7 @@ async function runDeviceSetup(args) {
           (backupPath
             ? `    Previous file backed up to ${backupPath} (old key remains active until revoked)\n`
             : "") +
-          `    Key "${keyName}" — manage or revoke at ${consoleBase}/account?tab=keys\n\n` +
-          `  Next: give your agent the Skill URL:\n` +
-          `    https://api.fetchanything.dev/skills/query-api/en/SKILL.md\n\n`
+          `    Key "${keyName}" — manage or revoke at ${consoleBase}/account?tab=keys\n\n`
       );
       return;
     }
