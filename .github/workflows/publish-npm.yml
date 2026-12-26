@@ -32,4 +32,10 @@ jobs:
           '
           node --check bin/fetchanything-mcp.mjs
       - name: Publish to npm with OIDC Sigstore Provenance
-        run: npm publish --provenance --access public
+        run: |
+          VER=$(node -p 'require("./package.json").version')
+          if npm view "fetchanything-mcp@${VER}" version >/dev/null 2>&1; then
+            echo "fetchanything-mcp@${VER} is already published on npm; skipping duplicate publish."
+            exit 0
+          fi
+          npm publish --provenance --access public
