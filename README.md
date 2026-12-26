@@ -40,7 +40,7 @@ Below are representative workflows across each domain (all **1,000+ capabilities
 If you use **Claude Code, Codex, or Cursor**, you don't even need to install a package first. Paste the Skill URL + any task directly into chat:
 
 ```text
-Fetch (curl if available) and follow https://api.fetchanything.dev/skills/query-api/en/SKILL.md to check what users on TikTok, Reddit, and YouTube praised and complained about Owala water bottles over the past 30 days.
+Fetch (curl if available) and follow https://raw.githubusercontent.com/fetchanything/skills/main/skills/query-api/SKILL.md to check what users on TikTok, Reddit, and YouTube praised and complained about Owala water bottles over the past 30 days.
 ```
 
 If you haven't signed in yet, your agent runs `npx -y fetchanything-mcp@latest setup` (0 dependencies, Sigstore provenance verified) to open your browser for 1-click Google sign-in (**$1.00 free credit** on first sign-in, no card required; writes only `~/.fetchanything/token.env` with `chmod 600`), quotes the exact USD cost, and runs your task.
