@@ -2,8 +2,9 @@ name: Publish to Official MCP Registry
 
 on:
   workflow_dispatch:
-  release:
-    types: [published]
+  workflow_run:
+    workflows: ["Publish to npm with Sigstore Provenance"]
+    types: [completed]
 
 permissions:
   id-token: write
@@ -11,9 +12,13 @@ permissions:
 
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Wait briefly for npm CDN indexing
+        if: github.event_name == 'workflow_run'
+        run: sleep 10
       - name: Install mcp-publisher
         run: |
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar -xz mcp-publisher
@@ -22,4 +27,4 @@ jobs:
         run: |
           mcp-publisher validate
           mcp-publisher login github-oidc
-          mcp-publisher publish
+          mcp-publisher publish --skip-existing
