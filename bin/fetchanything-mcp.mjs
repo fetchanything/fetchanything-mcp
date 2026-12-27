@@ -16,7 +16,7 @@ import process from "node:process";
 import readline from "node:readline/promises";
 
 const SERVER_NAME = "fetchanything-mcp";
-const SERVER_VERSION = "0.1.8";
+const SERVER_VERSION = "0.1.9";
 const DEFAULT_API_BASE = "https://api.fetchanything.dev";
 const DEFAULT_SITE_BASE = "https://fetchanything.dev";
 const SUPPORTED_PROTOCOL_VERSIONS = [
@@ -175,6 +175,37 @@ function resolveAutoApproveUsd() {
 
 const MAX_INLINE_RESPONSE_CHARS = 40_000;
 const INLINE_PREVIEW_CHARS = 15_000;
+const MAX_STDIO_BUFFER_BYTES = 16 * 1024 * 1024;
+const TEMP_OUTPUT_TTL_MS = 24 * 60 * 60 * 1000;
+let tempPruned = false;
+
+function getTempOutputDir() {
+  const dir = path.join(getFetchAnythingDir(), "tmp");
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+      fs.chmodSync(dir, 0o700);
+    } catch {
+      // Best-effort permission hardening
+    }
+    if (!tempPruned) {
+      tempPruned = true;
+      const cutoff = Date.now() - TEMP_OUTPUT_TTL_MS;
+      for (const entry of fs.readdirSync(dir)) {
+        if (!entry.endsWith(".json")) continue;
+        const fp = path.join(dir, entry);
+        try {
+          if (fs.statSync(fp).mtimeMs < cutoff) fs.unlinkSync(fp);
+        } catch {
+          // Ignore best-effort cleanup errors
+        }
+      }
+    }
+    return dir;
+  } catch {
+    return os.tmpdir();
+  }
+}
 
 function formatToolJsonText(data, prefix = "fetchanything") {
   const serialized = JSON.stringify(data, null, 2);
@@ -182,7 +213,7 @@ function formatToolJsonText(data, prefix = "fetchanything") {
     return serialized;
   }
   try {
-    const outPath = path.join(os.tmpdir(), `${prefix}-${randomUUID()}.json`);
+    const outPath = path.join(getTempOutputDir(), `${prefix}-${randomUUID()}.json`);
     fs.writeFileSync(outPath, serialized, { encoding: "utf8", mode: 0o600 });
     const costNote = data?.meta?.execution_cost
       ? `\nExecution cost summary: ${JSON.stringify(data.meta.execution_cost)}`
@@ -872,6 +903,10 @@ function startMcpServer() {
           continue;
         }
         const contentLen = parseInt(match[1], 10);
+        if (!Number.isFinite(contentLen) || contentLen < 0 || contentLen > MAX_STDIO_BUFFER_BYTES) {
+          rawBuffer = Buffer.alloc(0);
+          return;
+        }
         const bodyStart = headerEnd + 4;
         if (rawBuffer.length < bodyStart + contentLen) return;
         const bodyStr = rawBuffer.subarray(bodyStart, bodyStart + contentLen).toString("utf8");
@@ -899,6 +934,10 @@ function startMcpServer() {
   }
 
   process.stdin.on("data", (chunk) => {
+    if (rawBuffer.length + chunk.length > MAX_STDIO_BUFFER_BYTES) {
+      rawBuffer = Buffer.alloc(0);
+      return;
+    }
     rawBuffer = Buffer.concat([rawBuffer, chunk]);
     drainBuffer();
   });
