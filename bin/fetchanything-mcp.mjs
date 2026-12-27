@@ -16,7 +16,7 @@ import process from "node:process";
 import readline from "node:readline/promises";
 
 const SERVER_NAME = "fetchanything-mcp";
-const SERVER_VERSION = "0.1.7";
+const SERVER_VERSION = "0.1.8";
 const DEFAULT_API_BASE = "https://api.fetchanything.dev";
 const DEFAULT_SITE_BASE = "https://fetchanything.dev";
 const SUPPORTED_PROTOCOL_VERSIONS = [
@@ -132,6 +132,70 @@ function persistPendingSession(session) {
     });
   } catch {
     // Non-fatal if home dir is read-only
+  }
+}
+
+function readEnvVarFromDisk(varName) {
+  const tokenFile = getTokenEnvPath();
+  if (!fs.existsSync(tokenFile)) return "";
+  try {
+    const content = fs.readFileSync(tokenFile, "utf8");
+    const re = new RegExp(`^(?:export\\s+)?${varName}\\s*=\\s*(.+)$`);
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const match = line.match(re);
+      if (match) {
+        let val = match[1].trim();
+        if (
+          (val.startsWith('"') && val.endsWith('"')) ||
+          (val.startsWith("'") && val.endsWith("'"))
+        ) {
+          val = val.slice(1, -1);
+        }
+        if (val) return val;
+      }
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function resolveAutoApproveUsd() {
+  const raw = (
+    process.env.FETCHANYTHING_AUTO_APPROVE_USD ||
+    readEnvVarFromDisk("FETCHANYTHING_AUTO_APPROVE_USD") ||
+    ""
+  ).trim();
+  if (!raw) return null;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+const MAX_INLINE_RESPONSE_CHARS = 40_000;
+const INLINE_PREVIEW_CHARS = 15_000;
+
+function formatToolJsonText(data, prefix = "fetchanything") {
+  const serialized = JSON.stringify(data, null, 2);
+  if (serialized.length <= MAX_INLINE_RESPONSE_CHARS) {
+    return serialized;
+  }
+  try {
+    const outPath = path.join(os.tmpdir(), `${prefix}-${randomUUID()}.json`);
+    fs.writeFileSync(outPath, serialized, { encoding: "utf8", mode: 0o600 });
+    const costNote = data?.meta?.execution_cost
+      ? `\nExecution cost summary: ${JSON.stringify(data.meta.execution_cost)}`
+      : "";
+    return (
+      `Full JSON response (${serialized.length.toLocaleString("en-US")} chars) saved to local temp file to prevent context truncation:\n` +
+      `  ${outPath}${costNote}\n\n` +
+      `Preview (first ${INLINE_PREVIEW_CHARS.toLocaleString("en-US")} chars — read ${outPath} to inspect full records):\n` +
+      serialized.slice(0, INLINE_PREVIEW_CHARS) +
+      "\n... [truncated inline preview; read saved file above for full payload]"
+    );
+  } catch {
+    return serialized;
   }
 }
 
@@ -536,6 +600,11 @@ const TOOLS = [
           description:
             "Optional. Validate input binding without calling the upstream provider or billing.",
         },
+        compact: {
+          type: "boolean",
+          description:
+            "Optional. Strip null/empty fields and bulky multi-bitrate media stream URLs from `output` to reduce token usage.",
+        },
         idempotency_key: {
           type: "string",
           description:
@@ -591,13 +660,15 @@ async function handleToolCall(params) {
           ],
         };
       }
+      const autoCap = resolveAutoApproveUsd();
       const payload = {
         ...res.data,
-        _agent_quoting_note:
-          "Discovery is free. Before calling fetchanything_execute, tell the user the expected call count per API and estimated USD total (if page count is uncertain, bound planned pages and state a maximum total), and ask for confirmation unless already authorized; ask again before exceeding that quoted maximum.",
+        _agent_quoting_note: autoCap
+          ? `Discovery is free. User pre-authorized FETCHANYTHING_AUTO_APPROVE_USD=$${autoCap.toFixed(4)} per task: if your estimated total USD cost (including planned pagination/batches) is <= $${autoCap.toFixed(4)}, you may proceed directly to fetchanything_execute and report actual cost afterward; otherwise quote expected calls and maximum USD cost and ask for confirmation first.`
+          : "Discovery is free. Before calling fetchanything_execute, tell the user the expected call count per API and estimated USD total (if page count is uncertain, bound planned pages and state a maximum total), and ask for confirmation unless already authorized; ask again before exceeding that quoted maximum.",
       };
       return {
-        content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+        content: [{ type: "text", text: formatToolJsonText(payload, "fetchanything-discover") }],
       };
     } catch (err) {
       return {
@@ -631,6 +702,9 @@ async function handleToolCall(params) {
     if (typeof args.dry_run === "boolean") {
       body.dry_run = args.dry_run;
     }
+    if (typeof args.compact === "boolean") {
+      body.compact = args.compact;
+    }
 
     const idemKey =
       typeof args.idempotency_key === "string" && args.idempotency_key.trim()
@@ -659,7 +733,7 @@ async function handleToolCall(params) {
         };
       }
       return {
-        content: [{ type: "text", text: JSON.stringify(res.data, null, 2) }],
+        content: [{ type: "text", text: formatToolJsonText(res.data, "fetchanything-exec") }],
       };
     } catch (err) {
       return {
@@ -722,8 +796,13 @@ function startMcpServer() {
               name: SERVER_NAME,
               version: SERVER_VERSION,
             },
-            instructions:
-              "Use fetchanything_discover (free) to find external data APIs, schemas, and USD per-call prices. If not yet authorized, calling fetchanything_discover automatically generates a browser sign-in link ($1.00 free credit). Always quote estimated cost before calling fetchanything_execute.",
+            instructions: (() => {
+              const autoCap = resolveAutoApproveUsd();
+              const quoteRule = autoCap
+                ? `Auto-approval is enabled up to $${autoCap.toFixed(4)} USD per task via FETCHANYTHING_AUTO_APPROVE_USD; ask user confirmation before exceeding $${autoCap.toFixed(4)}.`
+                : "Always quote estimated cost before calling fetchanything_execute unless the user waived confirmation.";
+              return `Use fetchanything_discover (free) to find external data APIs, schemas, and USD per-call prices. If not yet authorized, calling fetchanything_discover automatically generates a browser sign-in link ($1.00 free credit). ${quoteRule}`;
+            })(),
           },
         });
         return;
